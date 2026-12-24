@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Customer Churn Dashboard</title>
+<style>
+body{margin:0;font:15px/1.5 system-ui,sans-serif;background:#f4f6fb;color:#172033}
+main{max-width:980px;margin:auto;padding:24px}
+h1{margin:0}h2{font-size:17px;margin:0 0 12px}p{color:#5b6478}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:14px;margin:16px 0}
+.card{background:#fff;border-radius:12px;padding:18px;box-shadow:0 1px 4px #0001;margin-bottom:14px}
+.card b{font-size:26px;display:block}
+.row{display:grid;grid-template-columns:170px 1fr 130px;gap:10px;align-items:center;margin:6px 0}
+.bar{height:14px;background:#2563eb;border-radius:4px}
+table{width:100%;border-collapse:collapse}td,th{text-align:left;padding:6px;border-bottom:1px solid #eee}
+select,input{font:inherit}input[type=range]{width:100%}
+@media(max-width:600px){.row{grid-template-columns:110px 1fr 90px}}
+</style>
+</head>
+<body>
+<main>
+<h1>Customer Churn Dashboard</h1>
+<p>Who is leaving, why, and whom to contact first. IBM Telco sample dataset.</p>
+<div class="grid" id="kpis"></div>
+<div class="card"><h2>Churn rate by segment</h2><select id="segment" aria-label="Segment"></select><div id="segments"></div></div>
+<div class="card"><h2>What drives the prediction</h2><div id="drivers"></div></div>
+<div class="card"><h2>Retention campaign simulator (test customers)</h2>
+<label>Contact customers with churn probability of at least <strong id="tv"></strong></label>
+<input type="range" id="t" min="5" max="90" value="50">
+<div class="grid" id="sim"></div></div>
+<div class="card"><h2>Model comparison (ROC AUC)</h2><table id="models"></table></div>
+</main>
+<script>
+const D=__DATA__;
+const $=id=>document.getElementById(id);
+const kpi=(l,v)=>`<div class="card">${l}<b>${v}</b></div>`;
+const bars=(items,text)=>{const max=Math.max(...items.map(i=>i.v));
+return items.map(i=>`<div class="row"><span>${i.l}</span><div><div class="bar" style="width:${Math.max(0,i.v)/max*100}%"></div></div><span>${text(i)}</span></div>`).join('')};
+$('kpis').innerHTML=kpi('Customers',D.customers.toLocaleString())+kpi('Churn rate',D.churn_rate+'%')+kpi('Monthly charges lost','$'+D.monthly_lost.toLocaleString())+kpi('Model used',D.best);
+$('segment').innerHTML=Object.keys(D.segments).map(k=>`<option>${k}</option>`).join('');
+const seg=()=>$('segments').innerHTML=bars(D.segments[$('segment').value].map(s=>({l:s.label,v:s.rate,n:s.n})),i=>`${i.v}% of ${i.n}`);
+$('segment').onchange=seg;seg();
+$('drivers').innerHTML=bars(D.drivers.map(d=>({l:d.label,v:d.value})),i=>i.v.toFixed(3));
+const sim=()=>{const t=$('t').value/100;$('tv').textContent=$('t').value+'%';
+const hit=D.scores.filter(s=>s[0]>=t),tp=hit.filter(s=>s[1]).length,all=D.scores.filter(s=>s[1]).length;
+$('sim').innerHTML=kpi('Customers contacted',hit.length)+kpi('Precision',hit.length?Math.round(tp/hit.length*100)+'%':'n/a')+kpi('Churners reached',Math.round(tp/all*100)+'%')};
+$('t').oninput=sim;sim();
+$('models').innerHTML='<tr><th>Model</th><th>Cross-validation</th><th>Test</th></tr>'+D.models.map(m=>`<tr><td>${m.name}${m.name===D.best?' ★':''}</td><td>${m.cv}</td><td>${m.test}</td></tr>`).join('');
+</script>
+</body>
+</html>
