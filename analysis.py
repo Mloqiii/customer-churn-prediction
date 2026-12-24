@@ -14,7 +14,15 @@ from sklearn.preprocessing import OneHotEncoder, StandardScaler
 
 DATA_URL = ("https://raw.githubusercontent.com/IBM/telco-customer-churn-on-icp4d/"
             "master/data/Telco-Customer-Churn.csv")
-SEGMENTS = ["Contract", "InternetService", "PaymentMethod", "TechSupport", "SeniorCitizen"]
+LABELS = {
+    "Contract": "Contract", "tenure": "Time as a customer", "InternetService": "Internet",
+    "TechSupport": "Tech support", "PaymentMethod": "Payment method", "SeniorCitizen": "Senior citizen",
+    "TotalCharges": "Total paid so far", "MonthlyCharges": "Monthly bill",
+    "PaperlessBilling": "Paperless billing", "OnlineSecurity": "Online security",
+}
+FIELDS = ["Contract", "InternetService", "TechSupport", "tenure"]
+SEGMENTS = FIELDS + ["PaymentMethod", "SeniorCitizen"]
+TENURE = {3: "First 3 months", 12: "4 to 12 months", 24: "1 to 2 years", 48: "2 to 4 years", 72: "Over 4 years"}
 
 
 def load(source=DATA_URL) -> pd.DataFrame:
@@ -24,6 +32,17 @@ def load(source=DATA_URL) -> pd.DataFrame:
     df["SeniorCitizen"] = df["SeniorCitizen"].map({0: "No", 1: "Yes"})
     df["Churn"] = (df["Churn"] == "Yes").astype(int)
     return df.drop(columns="customerID")
+
+
+def groups(df: pd.DataFrame) -> pd.DataFrame:
+    """The customer details shown on the dashboard, in plain words and a fixed order."""
+    out = df[SEGMENTS].copy()
+    out["InternetService"] = out["InternetService"].replace(
+        {"Fiber optic": "Fibre optic", "No": "No internet"})
+    out["TechSupport"] = out["TechSupport"].replace("No internet service", "No internet")
+    out["PaymentMethod"] = out["PaymentMethod"].str.replace(" (automatic)", ", automatic", regex=False)
+    out["tenure"] = pd.cut(df["tenure"], [-1, *TENURE], labels=list(TENURE.values()))
+    return out.apply(lambda s: s if s.name == "tenure" else s.astype("category"))
 
 
 def build_model(estimator, X: pd.DataFrame):
@@ -67,22 +86,29 @@ def run(df: pd.DataFrame) -> dict:
     drivers = sorted(zip(X.columns, importance.importances_mean),
                      key=lambda p: p[1], reverse=True)[:8]
 
+    shown = groups(df)
     segments = {}
     for column in SEGMENTS:
-        grouped = df.groupby(column)["Churn"].agg(["mean", "size"])
-        segments[column] = [
+        grouped = df.groupby(shown[column], observed=True)["Churn"].agg(["mean", "size"])
+        if column != "tenure":
+            grouped = grouped.sort_values("mean", ascending=False)
+        segments[LABELS[column]] = [
             {"label": str(i), "rate": round(float(r["mean"]) * 100, 1), "n": int(r["size"])}
-            for i, r in grouped.sort_values("mean", ascending=False).iterrows()]
+            for i, r in grouped.iterrows()]
+    codes = pd.DataFrame({c: shown[c].cat.codes for c in FIELDS}).assign(churn=df["Churn"])
+    # Highest risk first, with the bill, so the page can work out what a call is worth
+    ranked = sorted(zip(chosen_prob, y_test, X_test["MonthlyCharges"]), key=lambda r: -r[0])
 
     return {
         "customers": len(df),
         "churn_rate": round(float(df["Churn"].mean()) * 100, 1),
-        "monthly_lost": round(float(df.loc[df["Churn"] == 1, "MonthlyCharges"].sum())),
         "best": best,
         "models": models,
-        "drivers": [{"label": c, "value": round(float(v), 4)} for c, v in drivers],
+        "drivers": [{"label": LABELS.get(c, c), "value": round(float(v), 4)} for c, v in drivers],
         "segments": segments,
-        "scores": [[round(float(p), 3), int(t)] for p, t in zip(chosen_prob, y_test)],
+        "fields": [{"name": LABELS[c], "options": shown[c].cat.categories.tolist()} for c in FIELDS],
+        "rows": codes.to_numpy().tolist(),
+        "scores": [[round(float(p), 3), int(t), float(c)] for p, t, c in ranked],
     }
 
 

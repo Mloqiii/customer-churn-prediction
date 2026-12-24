@@ -3,50 +3,126 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Customer Churn Dashboard</title>
+<meta name="description" content="See which phone and internet customers leave, and whether calling them pays off.">
+<title>Customer Churn Prediction</title>
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Red+Hat+Display:wght@700;800&family=Red+Hat+Text:wght@400;600;700&display=swap" rel="stylesheet">
 <style>
-body{margin:0;font:15px/1.5 system-ui,sans-serif;background:#f4f6fb;color:#172033}
-main{max-width:980px;margin:auto;padding:24px}
-h1{margin:0}h2{font-size:17px;margin:0 0 12px}p{color:#5b6478}
-.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:14px;margin:16px 0}
-.card{background:#fff;border-radius:12px;padding:18px;box-shadow:0 1px 4px #0001;margin-bottom:14px}
-.card b{font-size:26px;display:block}
-.row{display:grid;grid-template-columns:170px 1fr 130px;gap:10px;align-items:center;margin:6px 0}
-.bar{height:14px;background:#2563eb;border-radius:4px}
-table{width:100%;border-collapse:collapse}td,th{text-align:left;padding:6px;border-bottom:1px solid #eee}
-select,input{font:inherit}input[type=range]{width:100%}
-@media(max-width:600px){.row{grid-template-columns:110px 1fr 90px}}
+/* The main panel is a SIM card: cut corner and contact chip. */
+:root{color-scheme:light;--font:"Red Hat Text";--head:"Red Hat Display";--page:#eef0f4;--surface:#fff;--ink:#1b1c26;--ink2:#575a6b;--grid:#e2e4ec;--axis:#adb1c2;--mute:#b4b9c9;--accent:#b3145c;--on:#fff;--focus:#2468d8}
+@media(prefers-color-scheme:dark){:root{color-scheme:dark;--page:#13141b;--surface:#1f212b;--ink:#f0f0f5;--ink2:#aeb1c1;--grid:#343745;--axis:#5d6174;--mute:#5a5f73;--accent:#ff6ea6;--on:#2c0616;--focus:#86b2ff}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--page);color:var(--ink);font:17px/1.5 var(--font),system-ui,sans-serif}
+.wrap{max-width:1100px;margin:auto;padding:0 20px}
+h1,h2,h3,p,dl,dd{margin:0}h1,h2,h3{font-family:var(--head),system-ui,sans-serif;line-height:1.12;letter-spacing:-.015em;text-wrap:balance}
+h1{font-size:clamp(2.2rem,5.4vw,3.7rem)}h2{font-size:1.75rem}h3{font-size:1.15rem}
+section{padding-top:52px}section>p{color:var(--ink2);max-width:68ch;margin-top:8px}
+.panel{background:var(--surface);border-radius:10px;padding:24px;margin-top:18px;min-width:0}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:36px}.two>*{min-width:0}
+button,select,input{font:inherit;color:inherit}button{cursor:pointer}:focus-visible{outline:3px solid var(--focus);outline-offset:2px}
+input[type=range]{width:100%;height:34px;margin:0;accent-color:var(--accent);cursor:pointer}
+.facts{display:grid;grid-template-columns:repeat(3,1fr);gap:16px 24px;margin-top:14px}.facts dt{color:var(--ink2);line-height:1.3}.facts dd{font:700 1.9rem/1.15 var(--head),sans-serif;font-variant-numeric:tabular-nums}
+.tabs{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:18px}.tabs button{border:1px solid var(--axis);background:none;border-radius:99px;padding:6px 16px;min-height:42px}.tabs button:hover{border-color:var(--ink)}.tabs button[aria-pressed=true]{background:var(--accent);border-color:var(--accent);color:var(--on);font-weight:700}
+.bar{display:grid;grid-template-columns:var(--lab,190px) 1fr;gap:14px;align-items:center;padding:6px 0;line-height:1.25}.bar .t{display:flex;align-items:center;gap:10px}.bar i{height:20px;border-radius:0 4px 4px 0;background:var(--mute);flex:none;min-width:2px}.bar.on i{background:var(--accent)}.bar.on{font-weight:700}.bar b{font-variant-numeric:tabular-nums;white-space:nowrap}.bar small{font-size:.92rem;color:var(--ink2);font-weight:400}
+.legend{display:flex;flex-wrap:wrap;gap:4px 20px;color:var(--ink2);margin-bottom:8px;font-size:.95rem}.legend i{display:inline-block;width:18px;height:4px;border-radius:2px;margin-right:7px;vertical-align:4px}.legend i.box{width:12px;height:12px;vertical-align:-1px}
+.chart svg{display:block;width:100%;overflow:visible;touch-action:pan-y}.chart text{fill:var(--ink2);font-size:13px;font-variant-numeric:tabular-nums}
+.note{color:var(--ink2);margin-top:14px}
+details{margin-top:14px}summary{cursor:pointer;font-weight:600;padding:6px 0;width:max-content;max-width:100%}.scroll{overflow:auto;max-height:340px}table{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums}th,td{text-align:right;padding:7px 12px;border-bottom:1px solid var(--grid)}th:first-child,td:first-child{text-align:left;padding-left:0}
+.notes ul{padding-left:20px;max-width:74ch;margin:10px 0 0}.notes li{margin:6px 0}
+footer{padding:44px 0;color:var(--ink2)}a{color:inherit}
+#tip{position:fixed;left:0;top:0;z-index:9;pointer-events:none;background:var(--ink);color:var(--page);padding:8px 12px;border-radius:6px;line-height:1.4;font-size:.95rem;max-width:260px;opacity:0}#tip.on{opacity:1}
+@media(max-width:800px){.two{grid-template-columns:1fr}}
+@media(max-width:520px){.wrap{padding:0 14px}.panel{padding:18px 14px}.bar{--lab:112px}.facts{gap:14px}.facts dd{font-size:1.5rem}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+header{padding-top:36px}header p{max-width:62ch;margin-top:12px;color:var(--ink2);font-size:1.1rem}
+.sim{background:#a10f51;color:#fff;margin-top:26px;border-radius:20px;padding:30px;clip-path:polygon(0 0,calc(100% - 72px) 0,100% 72px,100% 100%,0 100%);display:grid;grid-template-columns:1fr 1.15fr;gap:28px 44px}.sim h2{font-size:1.45rem}
+.sim label{display:block;margin-top:14px;font-weight:600}.sim select{display:block;width:100%;margin-top:5px;min-height:46px;padding:8px 12px;border:0;border-radius:8px;background:#fff;color:#1b1c26}.sim :focus-visible{outline-color:#fff}
+.chip{width:66px;height:50px;display:block;margin-bottom:18px}
+.big{font:800 clamp(2.5rem,6.4vw,4.1rem)/1.02 var(--head);letter-spacing:-.03em}.big+p{margin-top:10px;font-size:1.08rem}
+.sim .bar{--lab:120px}.sim .bar i{background:#ffffff80}.sim .bar.on i{background:#fff}.sim .cmp{margin-top:20px}
+.money{display:grid;grid-template-columns:repeat(3,1fr);gap:16px;margin-bottom:22px}.money label{color:var(--ink2);line-height:1.3;display:flex;flex-direction:column;justify-content:space-between}.money input{display:block;width:100%;margin-top:6px;min-height:44px;padding:8px 12px;border:1px solid var(--axis);border-radius:8px;background:var(--page);color:var(--ink)}
+.facts.four{grid-template-columns:repeat(4,1fr);margin-bottom:20px}.best{background:var(--accent);color:var(--on);border:0;border-radius:8px;padding:8px 18px;min-height:44px;font-weight:700}
+@media(max-width:800px){.sim{grid-template-columns:1fr;padding:24px 18px}.facts.four{grid-template-columns:1fr 1fr}}
+@media(max-width:520px){.money{grid-template-columns:1fr}}
 </style>
 </head>
 <body>
-<main>
-<h1>Customer Churn Dashboard</h1>
-<p>Who is leaving, why, and whom to contact first. IBM Telco sample dataset.</p>
-<div class="grid" id="kpis"></div>
-<div class="card"><h2>Churn rate by segment</h2><select id="segment" aria-label="Segment"></select><div id="segments"></div></div>
-<div class="card"><h2>What drives the prediction</h2><div id="drivers"></div></div>
-<div class="card"><h2>Retention campaign simulator (test customers)</h2>
-<label>Contact customers with churn probability of at least <strong id="tv"></strong></label>
-<input type="range" id="t" min="5" max="90" value="50">
-<div class="grid" id="sim"></div></div>
-<div class="card"><h2>Model comparison (ROC AUC)</h2><table id="models"></table></div>
+<main class="wrap">
+<header><h1>Which customers are about to leave?</h1>
+<p>Based on <span id="total"></span> customers of a phone and internet company. It is a sample dataset from IBM, and the company is fictional.</p></header>
+<div class="sim"><div><svg class="chip" viewBox="0 0 66 50" aria-hidden="true"><rect width="66" height="50" rx="9" fill="#f0c75e"/><path d="M0 17h22v16H0M66 17H44v16h22M22 0v50M44 0v50" fill="none" stroke="#8a6410" stroke-width="2"/></svg>
+<h2>Describe a customer</h2><div id="form"></div></div><div id="result" role="status" style="align-self:center"></div></div>
+
+<section><h2>Who leaves most often?</h2>
+<p>The share of customers who left, by one detail at a time. These go together with leaving but do not prove what caused it.</p>
+<div class="panel"><div class="tabs" id="stabs" role="group" aria-label="Compare by"></div><div id="segments"></div></div></section>
+
+<section><h2>Is it worth calling them?</h2>
+<p>The model puts the customers most likely to leave at the top of the call list. This uses <span id="tested"></span> customers it had not seen before.</p>
+<div class="panel"><div class="money"><label>Cost of each call and offer ($)<input type="number" id="cost" min="0" max="1000" value="50"></label><label>Leavers who accept and stay (%)<input type="number" id="stay" min="0" max="100" value="20"></label><label>Extra months they stay<input type="number" id="keep" min="1" max="60" value="12"></label></div>
+<label for="calls"><h3 id="says"></h3></label><input type="range" id="calls" min="0" step="10">
+<dl class="facts four" id="facts"></dl><button class="best" id="best">Use the best number of calls</button>
+<div class="chart" id="net" style="margin-top:22px"></div>
+<p class="note">The three amounts are examples, not results from the data. Change them to match your own business.</p></div></section>
+
+<section><h2>How does the model decide?</h2>
+<div class="panel two"><div><h3>What it relies on most</h3><p class="note" style="margin:4px 0 12px">How much worse the ranking gets without each detail.</p><div id="drivers"></div></div><div><h3>Three models, almost the same result</h3><p class="note" style="margin:4px 0 12px">The chance that a customer who left is ranked above one who stayed. Guessing would score 50%.</p><div id="models"></div><p class="note" id="tie"></p></div></div></section>
+
+<section class="notes"><h2>Before you rely on this</h2><ul>
+<li>The data is one snapshot, so it shows who left but not when others will.</li>
+<li>The first panel shows what happened to similar customers. It does not use the model.</li>
+<li>The best number of calls was found on the same test customers, so expect slightly less in real use.</li>
+<li>Nobody in the data was called or given an offer. How many would accept can only be learned by trying it on a small group first.</li>
+</ul></section>
 </main>
+<footer><div class="wrap">Built by Muhammad Luqman. <a href="https://github.com/Mloqiii/customer-churn-prediction">Code and method</a>. Data: IBM Telco Customer Churn sample.</div></footer>
+<div id="tip" aria-hidden="true"></div>
 <script>
 const D=__DATA__;
-const $=id=>document.getElementById(id);
-const kpi=(l,v)=>`<div class="card">${l}<b>${v}</b></div>`;
-const bars=(items,text)=>{const max=Math.max(...items.map(i=>i.v));
-return items.map(i=>`<div class="row"><span>${i.l}</span><div><div class="bar" style="width:${Math.max(0,i.v)/max*100}%"></div></div><span>${text(i)}</span></div>`).join('')};
-$('kpis').innerHTML=kpi('Customers',D.customers.toLocaleString())+kpi('Churn rate',D.churn_rate+'%')+kpi('Monthly charges lost','$'+D.monthly_lost.toLocaleString())+kpi('Model used',D.best);
-$('segment').innerHTML=Object.keys(D.segments).map(k=>`<option>${k}</option>`).join('');
-const seg=()=>$('segments').innerHTML=bars(D.segments[$('segment').value].map(s=>({l:s.label,v:s.rate,n:s.n})),i=>`${i.v}% of ${i.n}`);
-$('segment').onchange=seg;seg();
-$('drivers').innerHTML=bars(D.drivers.map(d=>({l:d.label,v:d.value})),i=>i.v.toFixed(3));
-const sim=()=>{const t=$('t').value/100;$('tv').textContent=$('t').value+'%';
-const hit=D.scores.filter(s=>s[0]>=t),tp=hit.filter(s=>s[1]).length,all=D.scores.filter(s=>s[1]).length;
-$('sim').innerHTML=kpi('Customers contacted',hit.length)+kpi('Precision',hit.length?Math.round(tp/hit.length*100)+'%':'n/a')+kpi('Churners reached',Math.round(tp/all*100)+'%')};
-$('t').oninput=sim;sim();
-$('models').innerHTML='<tr><th>Model</th><th>Cross-validation</th><th>Test</th></tr>'+D.models.map(m=>`<tr><td>${m.name}${m.name===D.best?' ★':''}</td><td>${m.cv}</td><td>${m.test}</td></tr>`).join('');
+const $=i=>document.getElementById(i),n0=v=>Math.round(v).toLocaleString('en');
+const tip=$('tip');
+function show(e,html){tip.innerHTML=html;tip.classList.add('on');tip.style.left=Math.max(8,Math.min(innerWidth-tip.offsetWidth-8,e.clientX+14))+'px';tip.style.top=(e.clientY-tip.offsetHeight-12<8?e.clientY+18:e.clientY-tip.offsetHeight-12)+'px'}
+const hide=()=>tip.classList.remove('on');addEventListener('scroll',hide,{passive:true});
+function step(range,k){const r=range/k,p=10**Math.floor(Math.log10(r));return[1,2,2.5,5,10].find(m=>m*p>=r)*p}
+const short=v=>Math.abs(v)>=1000?v/1000+'K':v;
+const bars=(rows,room)=>{const max=Math.max(...rows.map(r=>r.v));return rows.map(r=>`<div class="bar${r.on?' on':''}"><span>${r.l}</span><span class="t"><i style="width:calc((100% - ${room}px)*${Math.max(0,r.v)/max})"></i><span><b>${r.t}</b>${r.s?` <small>${r.s}</small>`:''}</span></span></div>`).join('')};
+function tabs(el,names,pick){el.innerHTML=names.map(n=>`<button>${n}</button>`).join('');const b=[...el.children],go=i=>{b.forEach((x,j)=>x.setAttribute('aria-pressed',i===j));pick(names[i])};b.forEach((x,i)=>x.onclick=()=>go(i));go(0)}
+const usd=v=>(v<0?'−$':'$')+n0(Math.abs(v)),pc=v=>Math.round(v*100)+'%';
+$('total').textContent=n0(D.customers);
+/* ---- Describe a customer ---- */
+const start=['Month-to-month','Fibre optic','Any','First 3 months'];
+$('form').innerHTML=D.fields.map((f,i)=>`<label>${f.name}<select data-i="${i}">${['Any',...f.options].map((o,j)=>`<option value="${j-1}"${o===start[i]?' selected':''}>${o}</option>`).join('')}</select></label>`).join('');
+const picks=[...document.querySelectorAll('#form select')];
+function describe(){const w=picks.map(s=>+s.value),m=D.rows.filter(r=>w.every((v,i)=>v<0||r[i]===v)),n=m.length,left=m.filter(r=>r.at(-1)).length,rate=left/n,all=D.churn_rate/100;
+  $('result').innerHTML=n<30?`<div class="big">Too few to tell</div><p>${n?`Only ${n} customer${n===1?' matches':'s match'}`:'No customers match'} this description. Set one of the choices to “Any”.</p>`
+  :`<div class="big">${Math.round(rate*100)} in 100 left</div><p>${n0(left)} of the ${n0(n)} customers like this. ${w.every(v=>v<0)?'This is everyone.':Math.abs(rate-all)<.02?'That is about average.':rate>all?`That is ${(rate/all).toFixed(1)} times the average.`:'That is below average.'}</p><div class="cmp">${bars([{l:'Like this',v:rate,t:pc(rate),on:1},{l:'All customers',v:all,t:pc(all)}],60)}</div>`}
+$('form').onchange=describe;describe();
+/* ---- Who leaves most ---- */
+tabs($('stabs'),Object.keys(D.segments),k=>{const r=D.segments[k],top=Math.max(...r.map(x=>x.rate));$('segments').innerHTML=bars(r.map(x=>({l:x.label,v:x.rate,t:Math.round(x.rate)+'%',s:`of ${n0(x.n)}`,on:x.rate===top})),120)});
+/* ---- Calls ---- */
+const S=D.scores,all=S.filter(s=>s[1]).length;$('tested').textContent=n0(S.length);
+$('calls').max=Math.floor(S.length/10)*10;$('calls').value=300;
+const num=i=>{const e=$(i),v=e.valueAsNumber;return Number.isFinite(v)?Math.max(+e.min,Math.min(+e.max,v)):+e.min};
+function calls(){const cost=num('cost'),stay=num('stay')/100,keep=num('keep'),net=[0],hit=[0];
+  S.forEach(([,t,charge],i)=>{net.push(net[i]+t*stay*keep*charge-cost);hit.push(hit[i]+t)});
+  let top=0;for(let i=0;i<=+$('calls').max;i+=10)if(net[i]>net[top])top=i;
+  $('best').onclick=()=>{$('calls').value=top;calls()};
+  const k=+$('calls').value,v=net[k];
+  $('best').disabled=k===top;$('best').textContent=k===top?'This is the best number of calls':'Use the best number of calls';$('best').style.opacity=k===top?.6:1;
+  $('says').textContent=k?`Call the ${n0(k)} most likely to leave and you ${v<0?'lose':'gain'} about ${usd(Math.abs(v))}`:'Nobody is called, so nothing is gained or lost';$('calls').setAttribute('aria-valuetext',$('says').textContent);
+  $('facts').innerHTML=[['Would have left',k?`${Math.round(hit[k]/k*100)}%`:'0%'],['Leavers reached',pc(hit[k]/all)],['Leavers kept',n0(hit[k]*stay)],['Cost of calls',usd(k*cost)]].map(([a,b])=>`<div><dt>${a}</dt><dd>${b}</dd></div>`).join('');
+  const W=$('net').clientWidth,H=290,L=56,R=12,T=30,B=44,M=net.length-1,hi0=Math.max(...net),lo0=Math.min(...net),s=step(hi0-lo0||1,5),hi=Math.ceil(hi0/s)*s||s,lo=Math.floor(lo0/s)*s,X=i=>L+(W-L-R)*i/M,Y=y=>T+(H-T-B)*(hi-y)/(hi-lo);let g='';
+  for(let y=lo;y<=hi+s/2;y+=s)g+=`<line x1="${L}" x2="${W-R}" y1="${Y(y)}" y2="${Y(y)}" stroke="var(--${Math.abs(y)<s/2?'axis':'grid'})"/><text x="${L-8}" y="${Y(y)+4}" text-anchor="end">${y<0?'−':''}$${short(Math.abs(Math.round(y*100)/100))}</text>`;
+  const xs=step(M,W<500?3:6);for(let x=0;x<=M;x+=xs)g+=`<text x="${X(x)}" y="${H-B+20}" text-anchor="middle">${n0(x)}</text>`;
+  $('net').innerHTML=`<svg viewBox="0 0 ${W} ${H}" height="${H}" role="img" aria-label="Gain or loss by number of calls. The best is ${n0(top)} calls, with ${usd(net[top])}."><text x="0" y="12">Gain or loss</text>${g}<text x="${(L+W-R)/2}" y="${H-4}" text-anchor="middle">Customers called</text><path fill="none" stroke="var(--accent)" stroke-width="2.5" stroke-linejoin="round" d="M${net.map((y,i)=>i%5&&i<M?'':X(i).toFixed(1)+' '+Y(y).toFixed(1)).filter(Boolean).join('L')}"/><line x1="${X(k)}" x2="${X(k)}" y1="${T}" y2="${H-B}" stroke="var(--ink)" stroke-dasharray="3 3"/><circle cx="${X(k)}" cy="${Y(v)}" r="6" fill="var(--accent)" stroke="var(--surface)" stroke-width="2"/></svg>`;
+  const svg=$('net').firstChild,near=e=>Math.max(0,Math.min(M,Math.round((e.clientX-svg.getBoundingClientRect().left-L)/(W-L-R)*M)));
+  svg.onpointermove=e=>{const i=near(e);show(e,`<b>${n0(i)} calls</b><br>${net[i]<0?'Loss':'Gain'} of ${usd(Math.abs(net[i]))}`)};svg.onpointerleave=hide;svg.onclick=e=>{$('calls').value=near(e);calls()}}
+['cost','stay','keep','calls'].forEach(i=>$(i).oninput=calls);
+/* ---- Model ---- */
+$('drivers').innerHTML=bars(D.drivers.map((d,i)=>({l:d.label,v:d.value,t:'',on:!i})),10);
+$('models').innerHTML=bars(D.models.map(m=>({l:m.name,v:m.test,t:(m.test*100).toFixed(1)+'%',on:m.name===D.best})),70);
+$('tie').textContent=`${D.best} is used here because it scored highest before the final test, by a hair. Logistic regression is simpler and would do the job just as well.`;
+let w=0;const draw=()=>{if(w!==innerWidth){w=innerWidth;calls()}};draw();addEventListener('resize',draw);
 </script>
 </body>
 </html>

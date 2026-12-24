@@ -2,11 +2,12 @@
 
 **[Open the live dashboard](https://mloqiii.github.io/customer-churn-prediction/)**
 
-Which telecom customers are likely to leave, why, and whom should a retention team contact first?
+Which telecom customers are likely to leave, why, and whom should a retention team contact first? The dashboard lets you describe a customer, and work out how many calls are worth making.
 
 ## Findings
 - Churn is **26.5%** across 7,043 customers
 - Month-to-month contracts churn at **42.7%**, against 2.8% for two-year contracts
+- Month-to-month customers in their first three months churn at **58%**
 - Contract type and tenure are the strongest predictors
 - At a 50% probability threshold, about two in three contacted customers do churn, reaching about half of all churners
 
